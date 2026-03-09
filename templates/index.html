@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PDFForge — Conversion & Extraction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: #2a2a3a;
+      --accent: #ff5f3f;
+      --accent2: #ffb347;
+      --text: #e8e8f0;
+      --muted: #666680;
+      --success: #3fdfaa;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE TEXTURE ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── GLOW ORBS ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      opacity: 0.15;
+      z-index: 0;
+    }
+    .orb-1 { width: 600px; height: 600px; background: var(--accent); top: -200px; right: -200px; }
+    .orb-2 { width: 500px; height: 500px; background: #4f46e5; bottom: -150px; left: -150px; }
+
+    /* ── LAYOUT ── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 32px 0 48px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 56px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+    }
+
+    .logo-text {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .logo-text span { color: var(--accent); }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      color: var(--muted);
+    }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      margin-bottom: 40px;
+      width: fit-content;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 10px 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .tab-btn:not(.active):hover { color: var(--text); background: var(--card); }
+
+    /* ── PANELS ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+
+    /* ── FORM ELEMENTS ── */
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="url"], select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+    /* ── FILE DROP ZONE ── */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      padding: 48px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(255,95,63,0.04);
+    }
+    .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .dropzone-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .dropzone-label { color: var(--muted); font-size: 0.9rem; }
+    .dropzone-label strong { color: var(--accent); }
+    .file-name {
+      margin-top: 12px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--success);
+    }
+
+    /* ── CHECKBOXES / TOGGLE ── */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .check-item:hover { border-color: var(--accent); }
+    .check-item input { display: none; }
+    .check-item .dot {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .check-item input:checked ~ .dot {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .check-item input:checked ~ .dot::after { content: '✓'; color: #fff; font-size: 11px; }
+    .check-item .check-label { font-size: 0.85rem; color: var(--text); }
+
+    /* ── TOGGLE SWITCH ── */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .toggle-info { font-size: 0.85rem; }
+    .toggle-info small { display: block; color: var(--muted); font-size: 0.75rem; font-family: var(--mono); }
+    .switch { position: relative; width: 42px; height: 24px; }
+    .switch input { display: none; }
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 99px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .switch input:checked + .switch-track { background: var(--accent); }
+    .switch-track::after {
+      content: '';
+      position: absolute;
+      width: 18px; height: 18px;
+      background: #fff;
+      border-radius: 50%;
+      top: 3px; left: 3px;
+      transition: transform 0.2s;
+    }
+    .switch input:checked + .switch-track::after { transform: translateX(18px); }
+
+    /* ── DIVIDER ── */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── SUBMIT BUTTON ── */
+    .btn-submit {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-family: var(--sans);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-submit:hover { background: #ff7555; transform: translateY(-1px); box-shadow: 0 8px 30px rgba(255,95,63,0.3); }
+    .btn-submit:active { transform: translateY(0); }
+    .btn-submit .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-submit.loading .btn-text { display: none; }
+    .btn-submit.loading .spinner { display: block; }
+
+    /* ── PREVIEW PANEL ── */
+    #preview-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      margin-top: 20px;
+      display: none;
+    }
+    #preview-panel.show { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    .preview-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .meta-card .meta-key { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+    .meta-card .meta-val { font-size: 0.95rem; font-weight: 700; color: var(--accent2); }
+
+    .preview-text {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      line-height: 1.7;
+      max-height: 280px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      color: #c8c8d8;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin: 20px 0 10px;
+    }
+
+    .toc-item {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .toc-item .lvl { color: var(--accent); font-family: var(--mono); font-size: 0.7rem; min-width: 20px; }
+    .toc-item .page { color: var(--muted); font-family: var(--mono); font-size: 0.75rem; margin-left: auto; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 32px; right: 32px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 0.85rem;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 999;
+    }
+    #toast.show { transform: none; opacity: 1; }
+    #toast.error { border-color: var(--accent); color: var(--accent); }
+    #toast.success { border-color: var(--success); color: var(--success); }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding-top: 40px;
+      border-top: 1px solid var(--border);
+      margin-top: 60px;
+    }
+
+    @media (max-width: 640px) {
+      .row, .row-3 { grid-template-columns: 1fr; }
+      .tabs { width: 100%; }
+      .tab-btn { flex: 1; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⬡</div>
+      <div class="logo-text">PDF<span>Forge</span></div>
+    </div>
+    <div class="badge">v2.0 — pdfplumber + PyMuPDF + Playwright</div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('convert', this)">⟶ Conversion</button>
+    <button class="tab-btn" onclick="switchTab('extract', this)">⬡ Extraction</button>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PANEL 1 : CONVERSION
+  ══════════════════════════════════════ -->
+  <div class="panel active" id="panel-convert">
+
+    <form id="form-convert" action="/convert" method="POST" enctype="multipart/form-data">
+
+      <!-- SOURCE -->
+      <div class="card">
+        <div class="card-title">01 — Source</div>
+
+        <label>URL de la page web</label>
+        <input type="url" name="url" placeholder="https://example.com/page" style="margin-bottom:16px"/>
+
+        <div class="divider">ou fichier HTML</div>
+
+        <div class="dropzone" id="dz-html">
+          <input type="file" name="html_file" accept=".html,.htm" onchange="updateFileName(this,'html-name')"/>
+          <div class="dropzone-icon">📄</div>
+          <div class="dropzone-label">Glissez un fichier <strong>.html</strong> ici<br>ou cliquez pour parcourir</div>
+          <div class="file-name" id="html-name"></div>
+        </div>
+      </div>
+
+      <!-- OPTIONS PDF -->
+      <div class="card">
+        <div class="card-title">02 — Options PDF</div>
+
+        <div class="row">
+          <div>
+            <label>Format de page</label>
+            <select name="format">
+              <option value="A4">A4</option>
+              <option value="A3">A3</option>
+              <option value="Letter">Letter</option>
+              <option value="Legal">Legal</option>
+            </select>
+          </div>
+          <div>
+            <label>Viewport (largeur px)</label>
+            <input type="text" name="viewport_width" value="1280" placeholder="1280"/>
+          </div>
+        </div>
+
+        <div class="row-3">
+          <div>
+            <label>Marge haut</label>
+            <input type="text" name="margin_top" value="10mm"/>
+          </div>
+          <div>
+            <label>Marge bas</label>
+            <input type="text" name="margin_bottom" value="10mm"/>
+          </div>
+          <div>
+            <label>Échelle (0.1–2)</label>
+            <input type="text" name="scale" value="1" placeholder="1"/>
+          </div>
+        </div>
+
+        <div style="margin-top:16px">
+          <div class="toggle-row">
+            <div class="toggle-info">
+              Mode paysage
+              <small>landscape=true</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" name="landscape">
+              <div class="switch-track"></div>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              Imprimer l'arrière-plan
+              <small>background CSS inclus</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" name="print_background" checked>
+              <div class="switch-track"></div>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              Supprimer les popups / cookies
+              <small>nettoie les overlays DOM</small>
+            </div>
+            <label class="switch">
+              <input type="checkbox" name="remove_overlays">
+              <div class="switch-track"></div>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-top:16px">
+          <label>Attente supplémentaire (secondes, pour les SPA)</label>
+          <input type="text" name="wait_extra" value="0" placeholder="0"/>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-submit" id="btn-convert">
+        <span class="btn-text">⟶ Générer le PDF</span>
+        <div class="spinner"></div>
+      </button>
+    </form>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       PANEL 2 : EXTRACTION
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-extract">
+
+    <form id="form-extract" action="/extract" method="POST" enctype="multipart/form-data">
+
+      <!-- UPLOAD PDF -->
+      <div class="card">
+        <div class="card-title">01 — Fichier PDF</div>
+
+        <div class="dropzone" id="dz-pdf">
+          <input type="file" name="pdf_file" accept=".pdf" required
+                 onchange="updateFileName(this,'pdf-name'); previewPdf(this)"/>
+          <div class="dropzone-icon">📑</div>
+          <div class="dropzone-label">Glissez votre <strong>PDF</strong> ici<br>ou cliquez pour parcourir</div>
+          <div class="file-name" id="pdf-name"></div>
+        </div>
+
+        <!-- PREVIEW PANEL -->
+        <div id="preview-panel">
+          <div class="section-label">Aperçu rapide</div>
+          <div class="preview-meta" id="preview-meta"></div>
+          <div class="section-label">Début du texte</div>
+          <div class="preview-text" id="preview-text"></div>
+          <div id="toc-block"></div>
+        </div>
+      </div>
+
+      <!-- MODES D'EXTRACTION -->
+      <div class="card">
+        <div class="card-title">02 — Modes d'extraction</div>
+        <div class="options-grid">
+          <label class="check-item">
+            <input type="checkbox" name="modes" value="text" checked>
+            <div class="dot"></div>
+            <span class="check-label">📝 Texte</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" name="modes" value="tables">
+            <div class="dot"></div>
+            <span class="check-label">📊 Tableaux</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" name="modes" value="images">
+            <div class="dot"></div>
+            <span class="check-label">🖼️ Images</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" name="modes" value="links">
+            <div class="dot"></div>
+            <span class="check-label">🔗 Liens</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" name="modes" value="metadata" checked>
+            <div class="dot"></div>
+            <span class="check-label">🏷️ Métadonnées</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" name="modes" value="structure">
+            <div class="dot"></div>
+            <span class="check-label">🗂️ Structure/TOC</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- FORMAT D'EXPORT -->
+      <div class="card">
+        <div class="card-title">03 — Format d'export</div>
+        <div class="options-grid">
+          <label class="check-item" style="cursor:pointer" onclick="selectExport('json')">
+            <input type="radio" name="export_format_display" checked>
+            <div class="dot" id="dot-json" style="background:var(--accent);border-color:var(--accent)">
+              <span style="color:#fff;font-size:11px">✓</span>
+            </div>
+            <span class="check-label">{ } JSON</span>
+          </label>
+          <label class="check-item" onclick="selectExport('txt')">
+            <input type="radio" name="export_format_display">
+            <div class="dot" id="dot-txt"></div>
+            <span class="check-label">📄 TXT</span>
+          </label>
+          <label class="check-item" onclick="selectExport('csv')">
+            <input type="radio" name="export_format_display">
+            <div class="dot" id="dot-csv"></div>
+            <span class="check-label">📊 CSV</span>
+          </label>
+          <label class="check-item" onclick="selectExport('zip')">
+            <input type="radio" name="export_format_display">
+            <div class="dot" id="dot-zip"></div>
+            <span class="check-label">🗜️ ZIP complet</span>
+          </label>
+        </div>
+        <input type="hidden" name="export_format" id="export_format" value="json"/>
+        <p style="color:var(--muted);font-family:var(--mono);font-size:0.75rem;margin-top:14px">
+          ZIP = JSON + TXT + CSV + images extraites
+        </p>
+      </div>
+
+      <button type="submit" class="btn-submit" id="btn-extract">
+        <span class="btn-text">⬡ Lancer l'extraction</span>
+        <div class="spinner"></div>
+      </button>
+    </form>
+  </div>
+
+  <footer>PDFForge — Playwright · pdfplumber · PyMuPDF</footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // ── TABS ──
+  function switchTab(name, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // ── FILE NAME DISPLAY ──
+  function updateFileName(input, targetId) {
+    const el = document.getElementById(targetId);
+    el.textContent = input.files[0]?.name || '';
+  }
+
+  // ── DRAG & DROP HIGHLIGHT ──
+  document.querySelectorAll('.dropzone').forEach(dz => {
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', () => dz.classList.remove('dragover'));
+  });
+
+  // ── EXPORT FORMAT SELECTOR ──
+  const dotIds = ['json','txt','csv','zip'];
+  function selectExport(fmt) {
+    dotIds.forEach(id => {
+      const dot = document.getElementById('dot-' + id);
+      if (id === fmt) {
+        dot.style.background = 'var(--accent)';
+        dot.style.borderColor = 'var(--accent)';
+        dot.innerHTML = '<span style="color:#fff;font-size:11px">✓</span>';
+      } else {
+        dot.style.background = '';
+        dot.style.borderColor = '';
+        dot.innerHTML = '';
+      }
+    });
+    document.getElementById('export_format').value = fmt;
+  }
+
+  // ── PDF QUICK PREVIEW ──
+  async function previewPdf(input) {
+    if (!input.files[0]) return;
+    const panel = document.getElementById('preview-panel');
+    panel.classList.remove('show');
+
+    const fd = new FormData();
+    fd.append('pdf_file', input.files[0]);
+
+    try {
+      const res = await fetch('/preview', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.error) { showToast(data.error, 'error'); return; }
+
+      // Meta cards
+      const meta = document.getElementById('preview-meta');
+      meta.innerHTML = '';
+      const cards = [
+        { key: 'Pages', val: data.page_count },
+        { key: 'Images', val: data.image_count },
+        { key: 'Auteur', val: data.metadata?.Author || '—' },
+        { key: 'Titre', val: data.metadata?.Title || '—' },
+        { key: 'Créateur', val: data.metadata?.Creator || '—' },
+        { key: 'Langue', val: data.metadata?.Language || '—' },
+      ];
+      cards.forEach(c => {
+        meta.innerHTML += `<div class="meta-card">
+          <div class="meta-key">${c.key}</div>
+          <div class="meta-val">${String(c.val).substring(0,40)}</div>
+        </div>`;
+      });
+
+      // Text preview
+      document.getElementById('preview-text').textContent = data.preview_text || '(aucun texte détecté)';
+
+      // TOC
+      const tocBlock = document.getElementById('toc-block');
+      if (data.toc && data.toc.length > 0) {
+        tocBlock.innerHTML = '<div class="section-label">Table des matières</div>';
+        data.toc.forEach(item => {
+          tocBlock.innerHTML += `<div class="toc-item">
+            <span class="lvl">H${item[0]}</span>
+            <span>${item[1]}</span>
+            <span class="page">p.${item[2]}</span>
+          </div>`;
+        });
+      } else {
+        tocBlock.innerHTML = '';
+      }
+
+      panel.classList.add('show');
+    } catch(e) {
+      showToast('Erreur aperçu : ' + e.message, 'error');
+    }
+  }
+
+  // ── FORM SUBMIT WITH LOADING STATE ──
+  function setupForm(formId, btnId) {
+    const form = document.getElementById(formId);
+    const btn = document.getElementById(btnId);
+    form.addEventListener('submit', () => {
+      btn.classList.add('loading');
+      setTimeout(() => btn.classList.remove('loading'), 8000);
+    });
+  }
+  setupForm('form-convert', 'btn-convert');
+  setupForm('form-extract', 'btn-extract');
+
+  // ── TOAST ──
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show ' + type;
+    setTimeout(() => t.className = '', 3500);
+  }
+</script>
+</body>
+</html>
